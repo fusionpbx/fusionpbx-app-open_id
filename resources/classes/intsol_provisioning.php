@@ -562,7 +562,7 @@ class intsol_provisioning {
 				'domain' => $domain_name,
 				'server' => $domain_name,
 				'proxy' => $domain_name,
-				'transport' => 'TLS',
+				'transport' => 'tls',
 				'password' => (string)($row['password'] ?? ''),
 				'voicemailNumber' => (string)($row['voicemail_number'] ?? ''),
 			]],
