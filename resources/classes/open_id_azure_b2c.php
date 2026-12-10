@@ -184,6 +184,12 @@ class open_id_azure_b2c extends open_id_microsoft {
 			'end_session_endpoint' => $this->end_session_endpoint,
 		];
 
+		$script_name = $_SERVER['SCRIPT_NAME'] ?? $_SERVER['PHP_SELF'] ?? '';
+		if (!is_string($script_name) || $script_name === '') {
+			throw new \RuntimeException('Azure B2C account selection URL is unavailable.');
+		}
+		$form_action = $script_name . '?action=' . rawurlencode(self::class);
+
 		header('Content-Type: text/html; charset=utf-8');
 		echo '<!doctype html><html><head><meta charset="utf-8">';
 		echo '<title>Select your account</title>';
@@ -194,7 +200,9 @@ class open_id_azure_b2c extends open_id_microsoft {
 			. 'button{width:100%;margin-top:16px;padding:12px;background:#0078d4;'
 			. 'color:#fff;border:0;border-radius:4px;cursor:pointer}</style>';
 		echo '</head><body><main class="card"><h2>Select your account</h2>';
-		echo '<form method="post" autocomplete="off">';
+		echo '<form method="post" action="'
+			. htmlspecialchars($form_action, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+			. '" autocomplete="off">';
 		foreach ($users as $user) {
 			$user_uuid = htmlspecialchars(
 				(string)($user['user_uuid'] ?? ''),
