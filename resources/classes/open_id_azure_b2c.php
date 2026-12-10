@@ -190,16 +190,91 @@ class open_id_azure_b2c extends open_id_microsoft {
 		}
 		$form_action = $script_name . '?action=' . rawurlencode(self::class);
 
+		global $settings;
+		$project_path = defined('PROJECT_PATH') ? rtrim(PROJECT_PATH, '/') : '';
+		$template_name = $settings->get('domain', 'template', 'default');
+		if (!is_string($template_name)
+				|| !preg_match('/^[A-Za-z0-9._-]+$/', $template_name)
+				|| !is_file(dirname(__DIR__, 4) . DIRECTORY_SEPARATOR . 'themes'
+					. DIRECTORY_SEPARATOR . $template_name
+					. DIRECTORY_SEPARATOR . 'css.php')) {
+			$template_name = 'default';
+		}
+
+		$login_logo = $settings->get('theme', 'logo_login', '');
+		if (!is_string($login_logo) || $login_logo === '') {
+			$login_logo = $settings->get('theme', 'logo', '');
+		}
+		if (!is_string($login_logo) || $login_logo === '') {
+			$login_logo = $project_path . '/themes/default/images/logo_login.png';
+		}
+		$login_logo_width = $settings->get(
+			'theme',
+			'login_logo_width',
+			'auto; max-width: 300px'
+		);
+		$login_logo_height = $settings->get(
+			'theme',
+			'login_logo_height',
+			'auto; max-height: 300px'
+		);
+		if (!is_string($login_logo_width) || $login_logo_width === '') {
+			$login_logo_width = 'auto; max-width: 300px';
+		}
+		if (!is_string($login_logo_height) || $login_logo_height === '') {
+			$login_logo_height = 'auto; max-height: 300px';
+		}
+		$custom_css = $settings->get('theme', 'custom_css', '');
+		$footer = $settings->get('theme', 'footer', '');
+
 		header('Content-Type: text/html; charset=utf-8');
 		echo '<!doctype html><html><head><meta charset="utf-8">';
+		echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
 		echo '<title>Select your account</title>';
-		echo '<style>body{background:#f5f6fa;font-family:Arial,sans-serif}'
-			. '.card{background:#fff;max-width:400px;margin:60px auto;padding:32px;'
-			. 'border-radius:8px;box-shadow:0 2px 12px #0002}'
-			. 'label{display:block;margin:12px 0;cursor:pointer}'
-			. 'button{width:100%;margin-top:16px;padding:12px;background:#0078d4;'
-			. 'color:#fff;border:0;border-radius:4px;cursor:pointer}</style>';
-		echo '</head><body><main class="card"><h2>Select your account</h2>';
+		echo '<link rel="stylesheet" href="'
+			. htmlspecialchars(
+				$project_path . '/resources/bootstrap/css/bootstrap.min.css.php',
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			) . '">';
+		echo '<link rel="stylesheet" href="'
+			. htmlspecialchars(
+				$project_path . '/themes/' . rawurlencode($template_name) . '/css.php',
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			) . '">';
+		if (is_string($custom_css) && $custom_css !== '') {
+			echo '<link rel="stylesheet" href="'
+				. htmlspecialchars(
+					$custom_css,
+					ENT_QUOTES | ENT_SUBSTITUTE,
+					'UTF-8'
+				) . '">';
+		}
+		echo '</head><body class="login_text"><div id="default_login">';
+		echo '<a href="' . htmlspecialchars(
+			$project_path . '/',
+			ENT_QUOTES | ENT_SUBSTITUTE,
+			'UTF-8'
+		) . '"><img id="login_logo" style="width: '
+			. htmlspecialchars(
+				$login_logo_width,
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			)
+			. '; height: '
+			. htmlspecialchars(
+				$login_logo_height,
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			)
+			. ';" src="' . htmlspecialchars(
+				$login_logo,
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			) . '" alt=""></a><br>';
+		echo '<div class="login_body_inner"><div id="default_login_card">';
+		echo '<h5 class="login_text">Select your account</h5>';
 		echo '<form method="post" action="'
 			. htmlspecialchars($form_action, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
 			. '" autocomplete="off">';
@@ -215,8 +290,10 @@ class open_id_azure_b2c extends open_id_microsoft {
 				ENT_QUOTES | ENT_SUBSTITUTE,
 				'UTF-8'
 			);
-			echo '<label><input type="radio" name="selected_user_uuid" value="'
-				. $user_uuid . '" required> ' . $account . '</label>';
+			echo '<label class="login_text" style="display:block;text-align:left;'
+				. 'margin:12px 0;cursor:pointer"><input type="radio" '
+				. 'name="selected_user_uuid" value="' . $user_uuid
+				. '" required> ' . $account . '</label>';
 		}
 		echo '<input type="hidden" name="selection_state" value="'
 			. htmlspecialchars($state, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">';
@@ -226,7 +303,13 @@ class open_id_azure_b2c extends open_id_microsoft {
 				ENT_QUOTES | ENT_SUBSTITUTE,
 				'UTF-8'
 			) . '">';
-		echo '<button type="submit">Continue</button></form></main></body></html>';
+		echo '<button class="btn" type="submit">Continue</button></form>';
+		echo '</div></div></div>';
+		if (is_string($footer) && $footer !== '') {
+			echo '<div id="footer_login"><span class="footer">' . $footer
+				. '</span></div>';
+		}
+		echo '</body></html>';
 
 		return null;
 	}
