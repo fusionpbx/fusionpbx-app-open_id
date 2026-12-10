@@ -266,7 +266,6 @@ class open_id_microsoft implements open_id_authenticator {
 					$sql .=	' left outer join v_domains d on d.domain_uuid = u.domain_uuid';
 					$sql .=	" where $this->table_field = :$this->table_field";
 					$sql .= " and user_enabled = 'true'";
-					$sql .=	' limit 1';
 
 					//
 					// Use the claim from Microsoft to find the user in the v_users table
@@ -277,11 +276,20 @@ class open_id_microsoft implements open_id_authenticator {
 					//
 					// Get the user array from the local database
 					//
-					$user = $database->select($sql, $parameters, 'row');
-					if (empty($user)) {
+					$users = $database->select($sql, $parameters, 'all');
+					if (empty($users) || !is_array($users)) {
 						//
 						// The user was not found or rejected. Authentication failed.
 						//
+						return $result;
+					}
+					$user = $this->select_user(
+						$users,
+						$claims,
+						$access_token,
+						$id_token
+					);
+					if (empty($user)) {
 						return $result;
 					}
 				} else {
@@ -323,6 +331,18 @@ class open_id_microsoft implements open_id_authenticator {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Select a local user from all enabled users matching the identity claim.
+	 */
+	protected function select_user(
+		array $users,
+		array $claims,
+		string $access_token,
+		string $id_token
+	): ?array {
+		return $users[0] ?? null;
 	}
 
 	/**

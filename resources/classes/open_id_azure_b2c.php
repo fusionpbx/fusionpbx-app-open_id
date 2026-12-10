@@ -101,6 +101,10 @@ class open_id_azure_b2c extends open_id_microsoft {
 	}
 
 	public function authenticate(): array {
+		if (isset($_SESSION['azure_b2c_account_selection'])) {
+			return $this->complete_account_selection();
+		}
+
 		$is_callback = isset($_GET['code']) || isset($_GET['error']);
 
 		if ($is_callback) {
@@ -140,12 +144,130 @@ class open_id_azure_b2c extends open_id_microsoft {
 
 		if ($is_callback) {
 			$this->clear_auth_state();
+			if (isset($_SESSION['azure_b2c_account_selection'])) {
+				$_SESSION['open_id_action'] = self::class;
+			}
 		}
 		if (!empty($result['authorized'])) {
 			$result['plugin'] = self::class;
 		}
 
 		return $result;
+	}
+
+	protected function select_user(
+		array $users,
+		array $claims,
+		string $access_token,
+		string $id_token
+	): ?array {
+		if (count($users) < 2) {
+			return parent::select_user($users, $claims, $access_token, $id_token);
+		}
+
+		$state = $_SESSION['open_id_state'] ?? '';
+		if (!is_string($state) || $state === '') {
+			throw new \RuntimeException('Azure B2C account selection state is unavailable.');
+		}
+
+		$selection_token = bin2hex(random_bytes(32));
+		$_SESSION['azure_b2c_account_selection'] = [
+			'state' => $state,
+			'token' => $selection_token,
+			'expires_at' => time() + 300,
+			'users' => $users,
+			'user_email' => $claims['email']
+				?? $claims['preferred_username']
+				?? $claims[$this->microsoft_field],
+			'access_token' => $access_token,
+			'id_token' => $id_token,
+			'end_session_endpoint' => $this->end_session_endpoint,
+		];
+
+		header('Content-Type: text/html; charset=utf-8');
+		echo '<!doctype html><html><head><meta charset="utf-8">';
+		echo '<title>Select your account</title>';
+		echo '<style>body{background:#f5f6fa;font-family:Arial,sans-serif}'
+			. '.card{background:#fff;max-width:400px;margin:60px auto;padding:32px;'
+			. 'border-radius:8px;box-shadow:0 2px 12px #0002}'
+			. 'label{display:block;margin:12px 0;cursor:pointer}'
+			. 'button{width:100%;margin-top:16px;padding:12px;background:#0078d4;'
+			. 'color:#fff;border:0;border-radius:4px;cursor:pointer}</style>';
+		echo '</head><body><main class="card"><h2>Select your account</h2>';
+		echo '<form method="post" autocomplete="off">';
+		foreach ($users as $user) {
+			$user_uuid = htmlspecialchars(
+				(string)($user['user_uuid'] ?? ''),
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			);
+			$account = htmlspecialchars(
+				(string)($user['username'] ?? '') . ' at '
+					. (string)($user['domain_name'] ?? ''),
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			);
+			echo '<label><input type="radio" name="selected_user_uuid" value="'
+				. $user_uuid . '" required> ' . $account . '</label>';
+		}
+		echo '<input type="hidden" name="selection_state" value="'
+			. htmlspecialchars($state, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">';
+		echo '<input type="hidden" name="selection_token" value="'
+			. htmlspecialchars(
+				$selection_token,
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			) . '">';
+		echo '<button type="submit">Continue</button></form></main></body></html>';
+
+		return null;
+	}
+
+	private function complete_account_selection(): array {
+		$selection = $_SESSION['azure_b2c_account_selection'];
+		$valid_request = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
+			&& is_array($selection)
+			&& is_string($_POST['selection_state'] ?? null)
+			&& is_string($_POST['selection_token'] ?? null)
+			&& is_string($_POST['selected_user_uuid'] ?? null)
+			&& is_string($selection['state'] ?? null)
+			&& is_string($selection['token'] ?? null)
+			&& (int)($selection['expires_at'] ?? 0) >= time()
+			&& hash_equals($selection['state'], $_POST['selection_state'])
+			&& hash_equals($selection['token'], $_POST['selection_token']);
+		$user = null;
+		if ($valid_request && is_array($selection['users'] ?? null)) {
+			foreach ($selection['users'] as $candidate) {
+				if (is_array($candidate)
+						&& ($candidate['user_uuid'] ?? null)
+							=== $_POST['selected_user_uuid']) {
+					$user = $candidate;
+					break;
+				}
+			}
+		}
+
+		unset($_SESSION['azure_b2c_account_selection']);
+		$this->clear_auth_state();
+		if ($user === null) {
+			error_log('Azure B2C account selection was invalid or expired.');
+			return ['authorized' => false];
+		}
+
+		$_SESSION['open_id_access_token'] = $selection['access_token'];
+		$_SESSION['open_id_session_token'] = $selection['id_token'];
+		$_SESSION['open_id_end_session'] = $selection['end_session_endpoint'];
+		$_SESSION['authorized'] = true;
+
+		return [
+			'plugin' => self::class,
+			'domain_uuid' => $user['domain_uuid'],
+			'domain_name' => $user['domain_name'],
+			'username' => $user['username'],
+			'user_uuid' => $user['user_uuid'],
+			'user_email' => $selection['user_email'],
+			'authorized' => true,
+		];
 	}
 
 	protected function load_discovery() {
