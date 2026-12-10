@@ -155,6 +155,26 @@ class open_id_azure_b2c extends open_id_microsoft {
 		return $result;
 	}
 
+	protected function handle_user_not_found(array $claims): void {
+		$project_path = defined('PROJECT_PATH') ? rtrim(PROJECT_PATH, '/') : '';
+		$signoff_url = $project_path . '/signoff.php';
+
+		$this->render_login_page_start(
+			'Account not found',
+			'No account found'
+		);
+		echo '<p class="login_text">No enabled FusionPBX account was found for '
+			. 'the signed-in identity. To try another SSO account, sign off and '
+			. 'return to the login page.</p>';
+		echo '<p><a class="btn" href="'
+			. htmlspecialchars(
+				$signoff_url,
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			) . '">Sign off of SSO and try again</a></p>';
+		$this->render_login_page_end();
+	}
+
 	protected function select_user(
 		array $users,
 		array $claims,
@@ -190,7 +210,44 @@ class open_id_azure_b2c extends open_id_microsoft {
 		}
 		$form_action = $script_name . '?action=' . rawurlencode(self::class);
 
+		$this->render_login_page_start('Select account', 'Select your account');
+		echo '<form method="post" action="'
+			. htmlspecialchars($form_action, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+			. '" autocomplete="off">';
+		foreach ($users as $user) {
+			$user_uuid = htmlspecialchars(
+				(string)($user['user_uuid'] ?? ''),
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			);
+			$account = htmlspecialchars(
+				(string)($user['username'] ?? '') . ' at '
+					. (string)($user['domain_name'] ?? ''),
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			);
+			echo '<label class="login_text" style="display:block;text-align:left;'
+				. 'margin:12px 0;cursor:pointer"><input type="radio" '
+				. 'name="selected_user_uuid" value="' . $user_uuid
+				. '" required> ' . $account . '</label>';
+		}
+		echo '<input type="hidden" name="selection_state" value="'
+			. htmlspecialchars($state, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">';
+		echo '<input type="hidden" name="selection_token" value="'
+			. htmlspecialchars(
+				$selection_token,
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			) . '">';
+		echo '<button class="btn" type="submit">Continue</button></form>';
+		$this->render_login_page_end();
+
+		return null;
+	}
+
+	private function render_login_page_start(string $title, string $heading): void {
 		global $settings;
+
 		$project_path = defined('PROJECT_PATH') ? rtrim(PROJECT_PATH, '/') : '';
 		$template_name = $settings->get('domain', 'template', 'default');
 		if (!is_string($template_name)
@@ -225,12 +282,16 @@ class open_id_azure_b2c extends open_id_microsoft {
 			$login_logo_height = 'auto; max-height: 300px';
 		}
 		$custom_css = $settings->get('theme', 'custom_css', '');
-		$footer = $settings->get('theme', 'footer', '');
 
 		header('Content-Type: text/html; charset=utf-8');
-		echo '<!doctype html><html><head><meta charset="utf-8">';
+		header('Cache-Control: no-store, private');
+		echo '<!doctype html><html lang="en"><head><meta charset="utf-8">';
 		echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
-		echo '<title>Select your account</title>';
+		echo '<title>' . htmlspecialchars(
+			$title,
+			ENT_QUOTES | ENT_SUBSTITUTE,
+			'UTF-8'
+		) . '</title>';
 		echo '<link rel="stylesheet" href="'
 			. htmlspecialchars(
 				$project_path . '/resources/bootstrap/css/bootstrap.min.css.php',
@@ -274,44 +335,23 @@ class open_id_azure_b2c extends open_id_microsoft {
 				'UTF-8'
 			) . '" alt=""></a><br>';
 		echo '<div class="login_body_inner"><div id="default_login_card">';
-		echo '<h5 class="login_text">Select your account</h5>';
-		echo '<form method="post" action="'
-			. htmlspecialchars($form_action, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
-			. '" autocomplete="off">';
-		foreach ($users as $user) {
-			$user_uuid = htmlspecialchars(
-				(string)($user['user_uuid'] ?? ''),
-				ENT_QUOTES | ENT_SUBSTITUTE,
-				'UTF-8'
-			);
-			$account = htmlspecialchars(
-				(string)($user['username'] ?? '') . ' at '
-					. (string)($user['domain_name'] ?? ''),
-				ENT_QUOTES | ENT_SUBSTITUTE,
-				'UTF-8'
-			);
-			echo '<label class="login_text" style="display:block;text-align:left;'
-				. 'margin:12px 0;cursor:pointer"><input type="radio" '
-				. 'name="selected_user_uuid" value="' . $user_uuid
-				. '" required> ' . $account . '</label>';
-		}
-		echo '<input type="hidden" name="selection_state" value="'
-			. htmlspecialchars($state, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">';
-		echo '<input type="hidden" name="selection_token" value="'
-			. htmlspecialchars(
-				$selection_token,
-				ENT_QUOTES | ENT_SUBSTITUTE,
-				'UTF-8'
-			) . '">';
-		echo '<button class="btn" type="submit">Continue</button></form>';
+		echo '<h5 class="login_text">' . htmlspecialchars(
+			$heading,
+			ENT_QUOTES | ENT_SUBSTITUTE,
+			'UTF-8'
+		) . '</h5>';
+	}
+
+	private function render_login_page_end(): void {
+		global $settings;
+
 		echo '</div></div></div>';
+		$footer = $settings->get('theme', 'footer', '');
 		if (is_string($footer) && $footer !== '') {
 			echo '<div id="footer_login"><span class="footer">' . $footer
 				. '</span></div>';
 		}
 		echo '</body></html>';
-
-		return null;
 	}
 
 	private function complete_account_selection(): array {

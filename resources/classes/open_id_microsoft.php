@@ -277,10 +277,14 @@ class open_id_microsoft implements open_id_authenticator {
 					// Get the user array from the local database
 					//
 					$users = $database->select($sql, $parameters, 'all');
-					if (empty($users) || !is_array($users)) {
+					if (!is_array($users)) {
+						return $result;
+					}
+					if (empty($users)) {
 						//
 						// The user was not found or rejected. Authentication failed.
 						//
+						$this->handle_user_not_found($claims);
 						return $result;
 					}
 					$user = $this->select_user(
@@ -331,6 +335,12 @@ class open_id_microsoft implements open_id_authenticator {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Handle a valid identity that has no matching local user.
+	 */
+	protected function handle_user_not_found(array $claims): void {
 	}
 
 	/**
