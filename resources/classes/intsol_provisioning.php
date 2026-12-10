@@ -228,15 +228,135 @@ class intsol_provisioning {
 		header('Content-Type: text/html; charset=UTF-8');
 		header('Cache-Control: no-store, private');
 		$safe_message = htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-		echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
-			. '<meta name="viewport" content="width=device-width, initial-scale=1">'
-			. '<title>Provisioning</title></head><body>'
-			. '<main><h1>Provisioning could not continue</h1><p>' . $safe_message
-			. '</p></main></body></html>';
+		global $settings;
+		if (!($settings instanceof settings)) {
+			echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+				. '<meta name="viewport" content="width=device-width, initial-scale=1">'
+				. '<title>Provisioning</title></head><body>'
+				. '<main><h1>Provisioning could not continue</h1><p>'
+				. $safe_message . '</p></main></body></html>';
+			return;
+		}
+
+		self::render_login_page_start(
+			$settings,
+			'Provisioning',
+			'Provisioning could not continue'
+		);
+		echo '<p class="alert alert-danger" role="alert">'
+			. $safe_message . '</p>';
+		self::render_login_page_end($settings);
 	}
 
 	public static function clear_transaction(): void {
 		unset($_SESSION[self::SESSION_KEY]);
+	}
+
+	private static function render_login_page_start(
+		settings $settings,
+		string $title,
+		string $heading
+	): void {
+		$project_path = defined('PROJECT_PATH') ? rtrim(PROJECT_PATH, '/') : '';
+		$template_name = $settings->get('domain', 'template', 'default');
+		if (!is_string($template_name)
+				|| !preg_match('/^[A-Za-z0-9._-]+$/', $template_name)
+				|| !is_file(dirname(__DIR__, 4) . DIRECTORY_SEPARATOR . 'themes'
+					. DIRECTORY_SEPARATOR . $template_name
+					. DIRECTORY_SEPARATOR . 'css.php')) {
+			$template_name = 'default';
+		}
+
+		$login_logo = $settings->get('theme', 'logo_login', '');
+		if (!is_string($login_logo) || $login_logo === '') {
+			$login_logo = $settings->get('theme', 'logo', '');
+		}
+		if (!is_string($login_logo) || $login_logo === '') {
+			$login_logo = $project_path . '/themes/default/images/logo_login.png';
+		}
+		$login_logo_width = $settings->get(
+			'theme',
+			'login_logo_width',
+			'auto; max-width: 300px'
+		);
+		$login_logo_height = $settings->get(
+			'theme',
+			'login_logo_height',
+			'auto; max-height: 300px'
+		);
+		if (!is_string($login_logo_width) || $login_logo_width === '') {
+			$login_logo_width = 'auto; max-width: 300px';
+		}
+		if (!is_string($login_logo_height) || $login_logo_height === '') {
+			$login_logo_height = 'auto; max-height: 300px';
+		}
+		$custom_css = $settings->get('theme', 'custom_css', '');
+
+		echo '<!doctype html><html lang="en"><head><meta charset="utf-8">';
+		echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
+		echo '<title>' . htmlspecialchars(
+			$title,
+			ENT_QUOTES | ENT_SUBSTITUTE,
+			'UTF-8'
+		) . '</title>';
+		echo '<link rel="stylesheet" href="'
+			. htmlspecialchars(
+				$project_path . '/resources/bootstrap/css/bootstrap.min.css.php',
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			) . '">';
+		echo '<link rel="stylesheet" href="'
+			. htmlspecialchars(
+				$project_path . '/themes/' . rawurlencode($template_name) . '/css.php',
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			) . '">';
+		if (is_string($custom_css) && $custom_css !== '') {
+			echo '<link rel="stylesheet" href="'
+				. htmlspecialchars(
+					$custom_css,
+					ENT_QUOTES | ENT_SUBSTITUTE,
+					'UTF-8'
+				) . '">';
+		}
+		echo '</head><body class="login_text"><div id="default_login">';
+		echo '<a href="' . htmlspecialchars(
+			$project_path . '/',
+			ENT_QUOTES | ENT_SUBSTITUTE,
+			'UTF-8'
+		) . '"><img id="login_logo" style="width: '
+			. htmlspecialchars(
+				$login_logo_width,
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			)
+			. '; height: '
+			. htmlspecialchars(
+				$login_logo_height,
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			)
+			. ';" src="' . htmlspecialchars(
+				$login_logo,
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			) . '" alt=""></a><br>';
+		echo '<div class="login_body_inner"><div id="default_login_card">';
+		echo '<h5 class="login_text">' . htmlspecialchars(
+			$heading,
+			ENT_QUOTES | ENT_SUBSTITUTE,
+			'UTF-8'
+		) . '</h5>';
+	}
+
+	private static function render_login_page_end(settings $settings): void {
+		echo '</div></div></div>';
+		$footer = $settings->get('theme', 'footer', '');
+		if (is_string($footer) && $footer !== '') {
+			echo '<div id="footer_login"><span class="footer">' . $footer
+				. '</span></div>';
+		}
+		echo '</body></html>';
 	}
 
 	private function get_config(): array {
@@ -527,91 +647,13 @@ class intsol_provisioning {
 			'UTF-8'
 		);
 
-		$project_path = defined('PROJECT_PATH') ? rtrim(PROJECT_PATH, '/') : '';
-		$template_name = $this->settings->get('domain', 'template', 'default');
-		if (!is_string($template_name)
-				|| !preg_match('/^[A-Za-z0-9._-]+$/', $template_name)
-				|| !is_file(dirname(__DIR__, 4) . DIRECTORY_SEPARATOR . 'themes'
-					. DIRECTORY_SEPARATOR . $template_name
-					. DIRECTORY_SEPARATOR . 'css.php')) {
-			$template_name = 'default';
-		}
-
-		$login_logo = $this->settings->get('theme', 'logo_login', '');
-		if (!is_string($login_logo) || $login_logo === '') {
-			$login_logo = $this->settings->get('theme', 'logo', '');
-		}
-		if (!is_string($login_logo) || $login_logo === '') {
-			$login_logo = $project_path . '/themes/default/images/logo_login.png';
-		}
-		$login_logo_width = $this->settings->get(
-			'theme',
-			'login_logo_width',
-			'auto; max-width: 300px'
-		);
-		$login_logo_height = $this->settings->get(
-			'theme',
-			'login_logo_height',
-			'auto; max-height: 300px'
-		);
-		if (!is_string($login_logo_width) || $login_logo_width === '') {
-			$login_logo_width = 'auto; max-width: 300px';
-		}
-		if (!is_string($login_logo_height) || $login_logo_height === '') {
-			$login_logo_height = 'auto; max-height: 300px';
-		}
-		$custom_css = $this->settings->get('theme', 'custom_css', '');
-		$footer = $this->settings->get('theme', 'footer', '');
-
 		header('Content-Type: text/html; charset=UTF-8');
 		header('Cache-Control: no-store, private');
-		echo '<!doctype html><html lang="en"><head><meta charset="utf-8">';
-		echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
-		echo '<title>Select phone extension</title>';
-		echo '<link rel="stylesheet" href="'
-			. htmlspecialchars(
-				$project_path . '/resources/bootstrap/css/bootstrap.min.css.php',
-				ENT_QUOTES | ENT_SUBSTITUTE,
-				'UTF-8'
-			) . '">';
-		echo '<link rel="stylesheet" href="'
-			. htmlspecialchars(
-				$project_path . '/themes/' . rawurlencode($template_name) . '/css.php',
-				ENT_QUOTES | ENT_SUBSTITUTE,
-				'UTF-8'
-			) . '">';
-		if (is_string($custom_css) && $custom_css !== '') {
-			echo '<link rel="stylesheet" href="'
-				. htmlspecialchars(
-					$custom_css,
-					ENT_QUOTES | ENT_SUBSTITUTE,
-					'UTF-8'
-				) . '">';
-		}
-		echo '</head><body class="login_text"><div id="default_login">';
-		echo '<a href="' . htmlspecialchars(
-			$project_path . '/',
-			ENT_QUOTES | ENT_SUBSTITUTE,
-			'UTF-8'
-		) . '"><img id="login_logo" style="width: '
-			. htmlspecialchars(
-				$login_logo_width,
-				ENT_QUOTES | ENT_SUBSTITUTE,
-				'UTF-8'
-			)
-			. '; height: '
-			. htmlspecialchars(
-				$login_logo_height,
-				ENT_QUOTES | ENT_SUBSTITUTE,
-				'UTF-8'
-			)
-			. ';" src="' . htmlspecialchars(
-				$login_logo,
-				ENT_QUOTES | ENT_SUBSTITUTE,
-				'UTF-8'
-			) . '" alt=""></a><br>';
-		echo '<div class="login_body_inner"><div id="default_login_card">';
-		echo '<h5 class="login_text">Select your phone extension</h5>';
+		self::render_login_page_start(
+			$this->settings,
+			'Select phone extension',
+			'Select your phone extension'
+		);
 		echo '<form method="post" action="open_id.php">';
 
 		foreach ($rows as $row) {
@@ -630,12 +672,7 @@ class intsol_provisioning {
 
 		echo '<input type="hidden" name="selection_token" value="' . $selection_token . '">'
 			. '<button class="btn" type="submit">Continue</button></form>';
-		echo '</div></div></div>';
-		if (is_string($footer) && $footer !== '') {
-			echo '<div id="footer_login"><span class="footer">' . $footer
-				. '</span></div>';
-		}
-		echo '</body></html>';
+		self::render_login_page_end($this->settings);
 	}
 
 	private function deliver_payload(array $row, int $port): void {
@@ -675,11 +712,15 @@ class intsol_provisioning {
 
 		header('Content-Type: text/html; charset=UTF-8');
 		header('Cache-Control: no-store, private');
-		echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
-			. '<meta name="viewport" content="width=device-width, initial-scale=1">'
-			. '<title>Phone provisioning</title></head><body><main><h1>Phone provisioning</h1>'
-			. '<p>Sending the configuration for ' . $safe_extension . ' to your phone.</p>'
-			. '<p id="provisioning-status">Connecting to the phone...</p>'
+		self::render_login_page_start(
+			$this->settings,
+			'Phone provisioning',
+			'Phone provisioning'
+		);
+		echo '<p class="login_text">Sending the configuration for '
+			. $safe_extension . ' to your phone.</p>'
+			. '<p id="provisioning-status" class="alert alert-info" '
+			. 'role="status" aria-live="polite">Connecting to the phone...</p>'
 			. '<script>'
 			. 'const payload = ' . $payload_json . ';'
 			. 'const port = ' . $port_json . ';'
@@ -689,11 +730,13 @@ class intsol_provisioning {
 			. 'body: JSON.stringify(payload)'
 			. '}).then(function (response) {'
 			. 'if (!response.ok) { throw new Error("The phone returned HTTP " + response.status + "."); }'
+			. 'status.className = "alert alert-success";'
 			. 'status.textContent = "The phone accepted the configuration. You may close this page.";'
 			. '}).catch(function (error) {'
+			. 'status.className = "alert alert-danger";'
 			. 'status.textContent = "Could not deliver the configuration: " + error.message;'
-			. '});'
-			. '</script></main></body></html>';
+			. '});</script>';
+		self::render_login_page_end($this->settings);
 	}
 
 	private function is_https_url(string $url): bool {
