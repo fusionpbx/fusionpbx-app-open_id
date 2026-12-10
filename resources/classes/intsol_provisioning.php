@@ -527,13 +527,92 @@ class intsol_provisioning {
 			'UTF-8'
 		);
 
+		$project_path = defined('PROJECT_PATH') ? rtrim(PROJECT_PATH, '/') : '';
+		$template_name = $this->settings->get('domain', 'template', 'default');
+		if (!is_string($template_name)
+				|| !preg_match('/^[A-Za-z0-9._-]+$/', $template_name)
+				|| !is_file(dirname(__DIR__, 4) . DIRECTORY_SEPARATOR . 'themes'
+					. DIRECTORY_SEPARATOR . $template_name
+					. DIRECTORY_SEPARATOR . 'css.php')) {
+			$template_name = 'default';
+		}
+
+		$login_logo = $this->settings->get('theme', 'logo_login', '');
+		if (!is_string($login_logo) || $login_logo === '') {
+			$login_logo = $this->settings->get('theme', 'logo', '');
+		}
+		if (!is_string($login_logo) || $login_logo === '') {
+			$login_logo = $project_path . '/themes/default/images/logo_login.png';
+		}
+		$login_logo_width = $this->settings->get(
+			'theme',
+			'login_logo_width',
+			'auto; max-width: 300px'
+		);
+		$login_logo_height = $this->settings->get(
+			'theme',
+			'login_logo_height',
+			'auto; max-height: 300px'
+		);
+		if (!is_string($login_logo_width) || $login_logo_width === '') {
+			$login_logo_width = 'auto; max-width: 300px';
+		}
+		if (!is_string($login_logo_height) || $login_logo_height === '') {
+			$login_logo_height = 'auto; max-height: 300px';
+		}
+		$custom_css = $this->settings->get('theme', 'custom_css', '');
+		$footer = $this->settings->get('theme', 'footer', '');
+
 		header('Content-Type: text/html; charset=UTF-8');
 		header('Cache-Control: no-store, private');
-		echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
-			. '<meta name="viewport" content="width=device-width, initial-scale=1">'
-			. '<title>Select phone extension</title></head><body><main>'
-			. '<h1>Select your phone extension</h1>'
-			. '<form method="post" action="open_id.php">';
+		echo '<!doctype html><html lang="en"><head><meta charset="utf-8">';
+		echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
+		echo '<title>Select phone extension</title>';
+		echo '<link rel="stylesheet" href="'
+			. htmlspecialchars(
+				$project_path . '/resources/bootstrap/css/bootstrap.min.css.php',
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			) . '">';
+		echo '<link rel="stylesheet" href="'
+			. htmlspecialchars(
+				$project_path . '/themes/' . rawurlencode($template_name) . '/css.php',
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			) . '">';
+		if (is_string($custom_css) && $custom_css !== '') {
+			echo '<link rel="stylesheet" href="'
+				. htmlspecialchars(
+					$custom_css,
+					ENT_QUOTES | ENT_SUBSTITUTE,
+					'UTF-8'
+				) . '">';
+		}
+		echo '</head><body class="login_text"><div id="default_login">';
+		echo '<a href="' . htmlspecialchars(
+			$project_path . '/',
+			ENT_QUOTES | ENT_SUBSTITUTE,
+			'UTF-8'
+		) . '"><img id="login_logo" style="width: '
+			. htmlspecialchars(
+				$login_logo_width,
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			)
+			. '; height: '
+			. htmlspecialchars(
+				$login_logo_height,
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			)
+			. ';" src="' . htmlspecialchars(
+				$login_logo,
+				ENT_QUOTES | ENT_SUBSTITUTE,
+				'UTF-8'
+			) . '" alt=""></a><br>';
+		echo '<div class="login_body_inner"><div id="default_login_card">';
+		echo '<h5 class="login_text">Select your phone extension</h5>';
+		echo '<form method="post" action="open_id.php">';
 
 		foreach ($rows as $row) {
 			$uuid = (string)($row['extension_uuid'] ?? '');
@@ -543,12 +622,20 @@ class intsol_provisioning {
 			$label = (string)$row['extension'] . '@' . (string)$row['domain_name'];
 			$safe_uuid = htmlspecialchars($uuid, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 			$safe_label = htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-			echo '<label><input type="radio" name="extension_uuid" value="' . $safe_uuid
-				. '" required> ' . $safe_label . '</label><br>';
+			echo '<label class="login_text" style="display:block;text-align:left;'
+				. 'margin:12px 0;cursor:pointer"><input type="radio" '
+				. 'name="extension_uuid" value="' . $safe_uuid
+				. '" required> ' . $safe_label . '</label>';
 		}
 
 		echo '<input type="hidden" name="selection_token" value="' . $selection_token . '">'
-			. '<button type="submit">Continue</button></form></main></body></html>';
+			. '<button class="btn" type="submit">Continue</button></form>';
+		echo '</div></div></div>';
+		if (is_string($footer) && $footer !== '') {
+			echo '<div id="footer_login"><span class="footer">' . $footer
+				. '</span></div>';
+		}
+		echo '</body></html>';
 	}
 
 	private function deliver_payload(array $row, int $port): void {
