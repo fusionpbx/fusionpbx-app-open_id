@@ -163,7 +163,7 @@ class open_id_azure_b2c extends open_id_microsoft {
 			'Account not found',
 			'No account found'
 		);
-		echo '<p class="login_text">No enabled FusionPBX account was found for '
+		echo '<p class="login_text">No enabled account was found for '
 			. 'the signed-in identity. To try another SSO account, sign off and '
 			. 'return to the login page.</p>';
 		echo '<p><a class="btn" href="'
