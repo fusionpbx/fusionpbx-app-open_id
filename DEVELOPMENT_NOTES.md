@@ -108,6 +108,12 @@ This is required for dashboards and domain-dependent pages to avoid blank
 content after an OIDC login. The provisioning flow must remain separate and
 must not populate or reuse a FusionPBX user session.
 
+The callback dispatcher now also restores the standard top-level, nested user,
+domain, and authentication-plugin session values immediately after
+`authentication::create_user_session()`. This is intentionally generic across
+OIDC authenticators and prevents a dashboard or custom app from finding a
+partially populated session.
+
 ## Validation and deployment status
 
 Recent server-side iterations reported PHP syntax checks and `git diff --check`

@@ -93,6 +93,28 @@ if ((isset($_GET['action']) || !empty($_SESSION['open_id_action']))
 		//create the user session
 		authentication::create_user_session($result, $settings);
 
+		//Ensure the standard session aliases are populated after session creation.
+		//The OIDC result is validated and stored by create_user_session(), but
+		//dashboard widgets also read top-level and authentication-plugin values.
+		if (!empty($_SESSION['domain_uuid'])
+				&& !empty($_SESSION['domain_name'])
+				&& !empty($_SESSION['user_uuid'])
+				&& is_array($_SESSION['user'] ?? null)) {
+			$_SESSION['username'] = (string)($result['username'] ?? $_SESSION['username'] ?? '');
+			$_SESSION['user_email'] = (string)($result['user_email'] ?? $_SESSION['user_email'] ?? '');
+			$_SESSION['user']['username'] = $_SESSION['username'];
+			$_SESSION['user']['domain_uuid'] = $_SESSION['domain_uuid'];
+			$_SESSION['user']['domain_name'] = $_SESSION['domain_name'];
+			$_SESSION['user']['user_uuid'] = $_SESSION['user_uuid'];
+			$_SESSION['context'] = $_SESSION['domain_name'];
+			$_SESSION['domain_parent_uuid'] = $_SESSION['domain_uuid'];
+			$_SESSION['authorized'] = true;
+
+			$plugin_name = (string)($result['plugin'] ?? $open_id_authenticator);
+			$_SESSION['authentication']['plugin'][$plugin_name] = $result;
+			$_SESSION['authentication']['plugin'][$plugin_name]['authorized'] = true;
+		}
+
 		//redirect to landing page
 		$landing_page = $settings->get('login', 'destination', '/core/dashboard');
 		header('Location: ' . $landing_page);
