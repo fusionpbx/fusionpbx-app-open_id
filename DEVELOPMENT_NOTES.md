@@ -120,6 +120,11 @@ OIDC login results with the fields normally returned by the database login
 plugin and prevents dashboard and invoice widgets from relying on values that
 were absent only in cloud-login sessions.
 
+The callback now passes a domain-and-user-specific `settings` object to
+`create_user_session()`, matching database login. It also registers the OIDC
+plugin and method in `$_SESSION['authentication']`; this prevents cloud sessions
+from retaining the pre-login/global settings context.
+
 ## Validation and deployment status
 
 Recent server-side iterations reported PHP syntax checks and `git diff --check`

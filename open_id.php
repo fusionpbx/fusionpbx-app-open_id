@@ -147,8 +147,21 @@ if ((isset($_GET['action']) || !empty($_SESSION['open_id_action']))
 			}
 		}
 
-		//create the user session
-		authentication::create_user_session($result, $settings);
+		//create the user session with domain and user settings, matching the
+		//database authentication plugin instead of using the global pre-login
+		//settings object.
+		global $database;
+		$session_settings = $settings;
+		if (isset($database) && $database instanceof database
+				&& !empty($result['domain_uuid'])
+				&& !empty($result['user_uuid'])) {
+			$session_settings = new settings([
+				'database' => $database,
+				'domain_uuid' => $result['domain_uuid'],
+				'user_uuid' => $result['user_uuid'],
+			]);
+		}
+		authentication::create_user_session($result, $session_settings);
 
 		//Ensure the standard session aliases are populated after session creation.
 		//The OIDC result is validated and stored by create_user_session(), but
@@ -170,6 +183,13 @@ if ((isset($_GET['action']) || !empty($_SESSION['open_id_action']))
 			$plugin_name = (string)($result['plugin'] ?? $open_id_authenticator);
 			$_SESSION['authentication']['plugin'][$plugin_name] = $result;
 			$_SESSION['authentication']['plugin'][$plugin_name]['authorized'] = true;
+			if (!isset($_SESSION['authentication']['methods'])
+					|| !is_array($_SESSION['authentication']['methods'])) {
+				$_SESSION['authentication']['methods'] = [];
+			}
+			if (!in_array($plugin_name, $_SESSION['authentication']['methods'], true)) {
+				$_SESSION['authentication']['methods'][] = $plugin_name;
+			}
 		}
 
 		//redirect to landing page
