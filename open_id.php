@@ -163,6 +163,45 @@ if ((isset($_GET['action']) || !empty($_SESSION['open_id_action']))
 		}
 		authentication::create_user_session($result, $session_settings);
 
+		//Hydrate domain settings directly. Dashboard widgets consume session
+		//settings such as intsol/wave_customer_id/text, and OIDC callbacks
+		//must provide the same settings that database login creates.
+		if (isset($database) && $database instanceof database
+				&& !empty($_SESSION['domain_uuid'])) {
+			$sql = "select domain_setting_name, domain_setting_category, "
+				. "domain_setting_subcategory, domain_setting_value "
+				. "from v_domain_settings "
+				. "where domain_uuid = :domain_uuid "
+				. "and domain_setting_enabled = true";
+			$parameters = [
+				'domain_uuid' => $_SESSION['domain_uuid'],
+			];
+			$domain_settings = $database->select($sql, $parameters, 'all');
+			if (is_array($domain_settings)) {
+				foreach ($domain_settings as $row) {
+					$name = (string)($row['domain_setting_name'] ?? '');
+					$category = (string)($row['domain_setting_category'] ?? '');
+					$subcategory
+						= (string)($row['domain_setting_subcategory'] ?? '');
+					$value = $row['domain_setting_value'] ?? null;
+					if ($category === '' || $value === null) {
+						continue;
+					}
+					if ($subcategory === '') {
+						if ($name === 'array') {
+							$_SESSION[$category][] = $value;
+						} else {
+							$_SESSION[$category][$name] = $value;
+						}
+					} elseif ($name === 'array') {
+						$_SESSION[$category][$subcategory][] = $value;
+					} else {
+						$_SESSION[$category][$subcategory][$name] = $value;
+					}
+				}
+			}
+		}
+
 		//Ensure the standard session aliases are populated after session creation.
 		//The OIDC result is validated and stored by create_user_session(), but
 		//dashboard widgets also read top-level and authentication-plugin values.

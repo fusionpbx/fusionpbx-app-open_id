@@ -125,6 +125,13 @@ The callback now passes a domain-and-user-specific `settings` object to
 plugin and method in `$_SESSION['authentication']`; this prevents cloud sessions
 from retaining the pre-login/global settings context.
 
+The invoice dashboard reads
+`$_SESSION['intsol']['wave_customer_id']['text']`. The callback now loads
+enabled `v_domain_settings` rows into the same session structure after
+`create_user_session()`, so cloud login and database login receive the same
+domain-setting keys. This is the specific session dependency observed in the
+read-only server inspection of `app/sdxinvoices/resources/dashboard/invoices.php`.
+
 ## Validation and deployment status
 
 Recent server-side iterations reported PHP syntax checks and `git diff --check`
