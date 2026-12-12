@@ -114,6 +114,12 @@ domain, and authentication-plugin session values immediately after
 OIDC authenticators and prevents a dashboard or custom app from finding a
 partially populated session.
 
+The cloud-login callback now also hydrates `contact_uuid`, `user_email`, and
+contact details from `v_users`/`v_contacts` before session creation. This aligns
+OIDC login results with the fields normally returned by the database login
+plugin and prevents dashboard and invoice widgets from relying on values that
+were absent only in cloud-login sessions.
+
 ## Validation and deployment status
 
 Recent server-side iterations reported PHP syntax checks and `git diff --check`

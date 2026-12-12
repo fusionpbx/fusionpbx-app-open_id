@@ -90,6 +90,63 @@ if ((isset($_GET['action']) || !empty($_SESSION['open_id_action']))
 
 	//only create a session when the authenticator has authorized the user
 	if (!empty($result) && !empty($result['authorized'])) {
+		//OIDC authenticators may return only the mapped claim. Database login
+		//also returns contact_uuid and user_email, which applications use when
+		//building domain-specific dashboard data.
+		global $database;
+		if (isset($database) && $database instanceof database
+				&& !empty($result['domain_uuid'])
+				&& !empty($result['user_uuid'])) {
+			$sql = "select u.contact_uuid, u.user_email "
+				. "from v_users u "
+				. "where u.domain_uuid = :domain_uuid "
+				. "and u.user_uuid = :user_uuid "
+				. "and (u.user_enabled = true or u.user_enabled is null)";
+			$parameters = [
+				'domain_uuid' => $result['domain_uuid'],
+				'user_uuid' => $result['user_uuid'],
+			];
+			$user_row = $database->select($sql, $parameters, 'row');
+			if (is_array($user_row)) {
+				$result['contact_uuid'] = $user_row['contact_uuid'] ?? null;
+				if (!empty($user_row['user_email'])) {
+					$result['user_email'] = $user_row['user_email'];
+				}
+			}
+
+			if (!empty($result['contact_uuid'])
+					&& file_exists(dirname(__DIR__, 2) . '/core/contacts/')) {
+				$contact_sql = "select c.contact_organization, "
+					. "c.contact_name_given, c.contact_name_family, "
+					. "a.contact_attachment_uuid "
+					. "from v_contacts c "
+					. "left outer join v_contact_attachments a "
+					. "on c.contact_uuid = a.contact_uuid "
+					. "and a.attachment_primary = true "
+					. "where c.contact_uuid = :contact_uuid "
+					. "and c.domain_uuid = :domain_uuid";
+				$contact_parameters = [
+					'contact_uuid' => $result['contact_uuid'],
+					'domain_uuid' => $result['domain_uuid'],
+				];
+				$contact_row = $database->select(
+					$contact_sql,
+					$contact_parameters,
+					'row'
+				);
+				if (is_array($contact_row)) {
+					$result['contact_organization']
+						= $contact_row['contact_organization'] ?? null;
+					$result['contact_name_given']
+						= $contact_row['contact_name_given'] ?? null;
+					$result['contact_name_family']
+						= $contact_row['contact_name_family'] ?? null;
+					$result['contact_image']
+						= $contact_row['contact_attachment_uuid'] ?? null;
+				}
+			}
+		}
+
 		//create the user session
 		authentication::create_user_session($result, $settings);
 
