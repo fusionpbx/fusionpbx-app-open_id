@@ -150,9 +150,19 @@ class open_id_azure_b2c extends open_id_microsoft {
 		}
 		if (!empty($result['authorized'])) {
 			$result['plugin'] = self::class;
+			$this->populate_login_session($result);
 		}
 
 		return $result;
+	}
+
+	private function populate_login_session(array $result): void {
+		$_SESSION['domain_name'] = (string)($result['domain_name'] ?? '');
+		$_SESSION['domain_uuid'] = (string)($result['domain_uuid'] ?? '');
+		$_SESSION['username'] = (string)($result['username'] ?? '');
+		$_SESSION['user_uuid'] = (string)($result['user_uuid'] ?? '');
+		$_SESSION['user_email'] = (string)($result['user_email'] ?? '');
+		$_SESSION['authorized'] = true;
 	}
 
 	protected function handle_user_not_found(array $claims): void {
@@ -390,7 +400,7 @@ class open_id_azure_b2c extends open_id_microsoft {
 		$_SESSION['open_id_end_session'] = $selection['end_session_endpoint'];
 		$_SESSION['authorized'] = true;
 
-		return [
+		$result = [
 			'plugin' => self::class,
 			'domain_uuid' => $user['domain_uuid'],
 			'domain_name' => $user['domain_name'],
@@ -399,6 +409,9 @@ class open_id_azure_b2c extends open_id_microsoft {
 			'user_email' => $selection['user_email'],
 			'authorized' => true,
 		];
+		$this->populate_login_session($result);
+
+		return $result;
 	}
 
 	protected function load_discovery() {

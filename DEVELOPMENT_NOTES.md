@@ -97,6 +97,17 @@ repository. Recent session findings:
   missing `SQLiteCpp/SQLiteCpp.h`. A live phone/Azure end-to-end test remains
   necessary.
 
+## B2C login session variables
+
+Azure B2C login must populate the same core FusionPBX session fields in both
+the normal login path and the multiple-account selection path:
+`domain_name`, `domain_uuid`, `username`, `user_uuid`, `user_email`, and
+`authorized`. The shared helper in `open_id_azure_b2c.php` now sets those
+fields before `authentication::create_user_session()` finishes the login.
+This is required for dashboards and domain-dependent pages to avoid blank
+content after an OIDC login. The provisioning flow must remain separate and
+must not populate or reuse a FusionPBX user session.
+
 ## Validation and deployment status
 
 Recent server-side iterations reported PHP syntax checks and `git diff --check`
